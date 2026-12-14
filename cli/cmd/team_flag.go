@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/omattsson/stackctl/cli/pkg/client"
-	"github.com/omattsson/stackctl/cli/pkg/types"
 	"github.com/spf13/cobra"
 )
 
@@ -43,14 +42,14 @@ func readTeamFlag(cmd *cobra.Command, c *client.Client) (*string, error) {
 // requested team: a server without teams ignores team_id and answers 2xx.
 // The command shows the result first, then exits non-zero. A nil want means
 // no team was requested.
-func checkTeamApplied(want *string, got *types.StackInstance) error {
-	if want == nil || got == nil || strings.EqualFold(*want, got.TeamID) {
+func checkTeamApplied(want *string, gotID string) error {
+	if want == nil || strings.EqualFold(*want, gotID) {
 		return nil
 	}
 	have := "none"
-	if got.TeamID != "" {
-		have = client.SanitizeServerText(got.TeamID)
+	if gotID != "" {
+		have = client.SanitizeServerText(gotID)
 	}
 	return fmt.Errorf("the server did not apply --team (team of the result: %s). "+
-		"The server does not support teams; upgrade k8s-stack-manager", have)
+		"The server does not support this team field (teams, or for template instantiate and clone the change of k8s-stack-manager#879); upgrade k8s-stack-manager", have)
 }

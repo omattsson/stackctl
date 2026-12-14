@@ -62,7 +62,15 @@ func teamFlagCases() []teamFlagCase {
 		}
 		return `{"id":"55","name":"s","team_id":"` + team + `"}`
 	}
+	item := func(team string) string {
+		if team == "" {
+			return `{"id":"9","name":"d"}`
+		}
+		return `{"id":"9","name":"d","team_id":"` + team + `"}`
+	}
 	return []teamFlagCase{
+		{"template instantiate", templateInstantiateCmd, []string{"10"}, map[string]string{"name": "d"}, http.StatusCreated, item},
+		{"template clone", templateCloneCmd, []string{"10"}, map[string]string{"name": "d"}, http.StatusCreated, item},
 		{"stack create", stackCreateCmd, nil, map[string]string{"name": "s", "definition": "5"}, http.StatusCreated, inst},
 		{"stack clone", stackCloneCmd, []string{"42"}, nil, http.StatusCreated, inst},
 		{"template quick-deploy", templateQuickDeployCmd, []string{"10"}, map[string]string{"name": "s"}, http.StatusAccepted,

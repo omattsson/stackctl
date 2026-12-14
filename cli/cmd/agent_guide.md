@@ -60,6 +60,7 @@ ID=$(stackctl stack create --definition my-def --name my-app --branch feature/x 
 stackctl stack deploy "$ID" --follow -o json  # log on stderr, the stack after the deploy on stdout
 stackctl template quick-deploy <template-id> --name my-app --ttl 480 -o json
 stackctl stack create --definition my-def --name my-app --team <name|id> -q   # --team "" = no team; exit 1 if the server ignores it
+# --team also works on stack clone, template quick-deploy, template instantiate and template clone (the last two need #879). Exit 1 after the output means the item exists: do not retry.
 
 # Inspect
 stackctl stack status my-app              # pods

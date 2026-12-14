@@ -605,7 +605,7 @@ Examples:
 		if err := printInstance(created); err != nil {
 			return err
 		}
-		return errors.Join(checkStopApplied("stop-at", expiry.stopAt, created), checkTeamApplied(teamID, created))
+		return errors.Join(checkStopApplied("stop-at", expiry.stopAt, created), checkTeamApplied(teamID, created.TeamID))
 	},
 }
 
@@ -1136,7 +1136,7 @@ Examples:
 		} else if err := printInstance(instance); err != nil {
 			return err
 		}
-		return errors.Join(checkStopApplied("stop-at", expiry.stopAt, instance), checkTeamApplied(teamID, instance))
+		return errors.Join(checkStopApplied("stop-at", expiry.stopAt, instance), checkTeamApplied(teamID, instance.TeamID))
 	},
 }
 
