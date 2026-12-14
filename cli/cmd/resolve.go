@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"net/http"
 	"regexp"
 	"sort"
 	"strconv"
@@ -82,6 +83,76 @@ func resolveDefinitionID(c *client.Client, nameOrID string) (string, error) {
 		msg := fmt.Sprintf("multiple definitions match name %q%s — use the ID instead:\n", nameOrID, matchCount(resp.Total, len(resp.Data)))
 		for _, d := range resp.Data {
 			msg += fmt.Sprintf("  %s  (owner: %s)\n", d.ID, displayName(d.OwnerUsername, d.Owner))
+		}
+		return "", fmt.Errorf("%s", msg)
+	}
+}
+
+// listTeams calls GET /api/v1/teams. A 404 means a server without teams.
+func listTeams(c *client.Client, member string) ([]types.Team, error) {
+	teams, err := c.ListTeams(member)
+	if isStatus(err, http.StatusNotFound) {
+		return nil, fmt.Errorf("the server does not support teams; upgrade k8s-stack-manager: %w", err)
+	}
+	return teams, err
+}
+
+// teamFilterMine is the team filter value for the teams of the caller.
+const teamFilterMine = "mine"
+
+// resolveTeamFilter returns the value of the team query parameter of a list
+// route: "mine", or the team ID. A server without teams ignores the filter
+// and returns every item, so an ID or "mine" first reads GET /api/v1/teams
+// and fails when the server has no such route.
+func resolveTeamFilter(c *client.Client, value string) (string, error) {
+	value = strings.TrimSpace(value)
+	if strings.EqualFold(value, teamFilterMine) {
+		value = teamFilterMine
+	}
+	if value == teamFilterMine || uuidRegex.MatchString(value) {
+		_, err := listTeams(c, "me")
+		return value, err
+	}
+	return resolveTeamID(c, value)
+}
+
+// resolveTeamID returns the ID of the team with the name nameOrID (case
+// insensitive), or nameOrID itself when it is a UUID. A team name can be
+// a number, so the integer shortcut of looksLikeID does not apply.
+func resolveTeamID(c *client.Client, nameOrID string) (string, error) {
+	nameOrID = strings.TrimSpace(nameOrID)
+	if nameOrID == "" {
+		return "", fmt.Errorf("team name or ID must not be empty")
+	}
+	if uuidRegex.MatchString(nameOrID) {
+		return nameOrID, nil
+	}
+
+	teams, err := listTeams(c, "")
+	if err != nil {
+		return "", fmt.Errorf("resolving team name %q: %w", nameOrID, err)
+	}
+
+	var matches []types.Team
+	names := make([]string, 0, len(teams))
+	for _, t := range teams {
+		names = append(names, client.SanitizeServerText(t.Name))
+		if strings.EqualFold(t.Name, nameOrID) {
+			matches = append(matches, t)
+		}
+	}
+	switch len(matches) {
+	case 0:
+		if len(names) == 0 {
+			return "", fmt.Errorf("no team found with name %q: the server has no teams", nameOrID)
+		}
+		return "", fmt.Errorf("no team found with name %q (teams: %s)", nameOrID, strings.Join(names, ", "))
+	case 1:
+		return matches[0].ID, nil
+	default:
+		msg := fmt.Sprintf("multiple teams match name %q — use the ID instead:\n", nameOrID)
+		for _, t := range matches {
+			msg += fmt.Sprintf("  %s  (%s)\n", t.ID, client.SanitizeServerText(t.Name))
 		}
 		return "", fmt.Errorf("%s", msg)
 	}

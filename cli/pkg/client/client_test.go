@@ -5275,3 +5275,25 @@ func TestSanitizeServerText(t *testing.T) {
 	assert.Equal(t, "", SanitizeServerText("  "))
 	assert.Equal(t, "abc", SanitizeServerText("a\u202eb\u2066c"))
 }
+
+func TestListTeams(t *testing.T) {
+	t.Parallel()
+	var gotMember string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/api/v1/teams", r.URL.Path)
+		gotMember = r.URL.Query().Get("member")
+		json.NewEncoder(w).Encode([]types.Team{{ID: "t-1", Name: "Alpha"}})
+	}))
+	defer server.Close()
+
+	c := New(server.URL)
+	teams, err := c.ListTeams("")
+	require.NoError(t, err)
+	require.Len(t, teams, 1)
+	assert.Equal(t, "Alpha", teams[0].Name)
+	assert.Empty(t, gotMember)
+
+	_, err = c.ListTeams("me")
+	require.NoError(t, err)
+	assert.Equal(t, "me", gotMember)
+}

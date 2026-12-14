@@ -362,6 +362,11 @@ var stackListCmd = &cobra.Command{
 
 The --definition flag accepts either a definition name or ID.
 
+The --team flag accepts a team name (without case), a team ID or "mine"
+(the teams you belong to). It needs a k8s-stack-manager release with
+teams; an older server would ignore the filter, so the command stops with
+an error when the server has no teams route.
+
 The server returns one page (default 25 items, --page-size up to 100).
 When it has more items, the command writes "Showing X of TOTAL" to stderr.
 -q without --page prints the IDs of all pages.
@@ -369,6 +374,8 @@ When it has more items, the command writes "Showing X of TOTAL" to stderr.
 Examples:
   stackctl stack list
   stackctl stack list --mine
+  stackctl stack list --team platform
+  stackctl stack list --team mine
   stackctl stack list --status running --cluster 5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e
   stackctl stack list --definition example-dev
   stackctl stack list -o json
@@ -401,6 +408,14 @@ Examples:
 				return err
 			}
 			params["definition_id"] = defID
+		}
+		if cmd.Flags().Changed("team") {
+			team, _ := cmd.Flags().GetString("team")
+			teamFilter, err := resolveTeamFilter(c, team)
+			if err != nil {
+				return err
+			}
+			params["team"] = teamFilter
 		}
 		if cmd.Flags().Changed("page") {
 			page, _ := cmd.Flags().GetInt("page")
@@ -447,7 +462,7 @@ Examples:
 
 // printStackTable prints stack instances as the table of "stack list".
 func printStackTable(items []types.StackInstance) error {
-	headers := []string{"ID", "NAME", "STATUS", "OWNER", "BRANCH", "CLUSTER", "DEPLOYED AT", "EXPIRES"}
+	headers := []string{"ID", "NAME", "STATUS", "OWNER", "TEAM", "BRANCH", "CLUSTER", "DEPLOYED AT", "EXPIRES"}
 	rows := make([][]string, len(items))
 	for i, s := range items {
 		cluster := s.ClusterName
@@ -459,6 +474,7 @@ func printStackTable(items []types.StackInstance) error {
 			s.Name,
 			printer.StatusColor(s.Status),
 			displayName(s.OwnerUsername, s.Owner),
+			client.SanitizeServerText(displayName(s.TeamName, s.TeamID)),
 			s.Branch,
 			cluster,
 			formatTime(s.DeployedAt),
@@ -540,6 +556,7 @@ Examples:
   stackctl stack create --name my-stack --definition e9af3b10-4633-436b-a131-975a3b598e3e
   stackctl stack create --name my-stack --definition example-dev --branch feature/xyz --cluster 5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e --ttl 120
   stackctl stack create --name my-stack --definition example-dev --stop-at "2026-10-17 18:00"
+  stackctl stack create --name my-stack --definition example-dev --team platform
 
 ` + expiryFlagsHelp,
 	SilenceUsage: true,
@@ -565,6 +582,10 @@ Examples:
 		if err != nil {
 			return err
 		}
+		teamID, err := readTeamFlag(cmd, c)
+		if err != nil {
+			return err
+		}
 
 		req := &types.CreateStackRequest{
 			Name:              name,
@@ -573,6 +594,7 @@ Examples:
 			ClusterID:         clusterID,
 			TTLMinutes:        expiry.ttl,
 			ExpiresAt:         expiry.stopAt,
+			TeamID:            teamID,
 		}
 
 		created, err := c.CreateStack(req)
@@ -583,7 +605,7 @@ Examples:
 		if err := printInstance(created); err != nil {
 			return err
 		}
-		return checkStopApplied("stop-at", expiry.stopAt, created)
+		return errors.Join(checkStopApplied("stop-at", expiry.stopAt, created), checkTeamApplied(teamID, created.TeamID))
 	},
 }
 
@@ -1092,9 +1114,14 @@ Examples:
 			return err
 		}
 
+		teamID, err := readTeamFlag(cmd, c)
+		if err != nil {
+			return err
+		}
+
 		var req *types.CloneStackRequest
-		if expiry.ttl != nil || expiry.stopAt != nil {
-			req = &types.CloneStackRequest{TTLMinutes: expiry.ttl, ExpiresAt: expiry.stopAt}
+		if expiry.ttl != nil || expiry.stopAt != nil || teamID != nil {
+			req = &types.CloneStackRequest{TTLMinutes: expiry.ttl, ExpiresAt: expiry.stopAt, TeamID: teamID}
 		}
 		instance, err := c.CloneStackWith(id, req)
 		if err != nil {
@@ -1109,7 +1136,7 @@ Examples:
 		} else if err := printInstance(instance); err != nil {
 			return err
 		}
-		return checkStopApplied("stop-at", expiry.stopAt, instance)
+		return errors.Join(checkStopApplied("stop-at", expiry.stopAt, instance), checkTeamApplied(teamID, instance.TeamID))
 	},
 }
 
@@ -1814,6 +1841,7 @@ func init() {
 	stackListCmd.Flags().String("status", "", "Filter by status")
 	stackListCmd.Flags().String("cluster", "", "Filter by cluster ID")
 	stackListCmd.Flags().String("definition", "", "Filter by definition name or ID")
+	stackListCmd.Flags().String("team", "", `Filter by team name or ID, or "mine" for the teams you belong to`)
 	stackListCmd.Flags().Int("page", 0, "Page number")
 	stackListCmd.Flags().Int(flagPageSize, 0, "Page size")
 	stackListCmd.MarkFlagsMutuallyExclusive("mine", "owner")
@@ -1825,10 +1853,12 @@ func init() {
 	stackCreateCmd.Flags().String("cluster", "", "Target cluster ID")
 	stackCreateCmd.Flags().Int("ttl", 0, "Time to live in minutes (0 means no expiry; default: the server default)")
 	stackCreateCmd.Flags().String("stop-at", "", stopAtFlagUsage)
+	stackCreateCmd.Flags().String("team", "", teamFlagUsage+" (default: the team of the definition, else your only team)")
 
 	// stack clone flags
 	stackCloneCmd.Flags().Int("ttl", 0, "Time to live of the clone in minutes (0 means no expiry; default: the TTL of the source)")
 	stackCloneCmd.Flags().String("stop-at", "", stopAtFlagUsage)
+	stackCloneCmd.Flags().String("team", "", teamFlagUsage+" (default: the team of the source)")
 
 	// stack update flags
 	stackUpdateCmd.Flags().String("name", "", "New name (a DNS label: lowercase a-z, 0-9 and '-', at most 50 characters)")

@@ -165,7 +165,8 @@ version cannot be instantiated.
 
 Examples:
   stackctl template instantiate 8c9d0e1f-2a3b-4c5d-9e6f-7a8b9c0d1e2f --name my-stack
-  stackctl template instantiate 8c9d0e1f-2a3b-4c5d-9e6f-7a8b9c0d1e2f --name my-stack --branch feature/xyz --cluster 5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e`,
+  stackctl template instantiate 8c9d0e1f-2a3b-4c5d-9e6f-7a8b9c0d1e2f --name my-stack --branch feature/xyz --cluster 5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e
+  stackctl template instantiate 8c9d0e1f-2a3b-4c5d-9e6f-7a8b9c0d1e2f --name my-stack --team platform`,
 	Args:         cobra.ExactArgs(1),
 	SilenceUsage: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -178,15 +179,20 @@ Examples:
 		branch, _ := cmd.Flags().GetString("branch")
 		clusterID, _ := cmd.Flags().GetString("cluster")
 
+		c, err := newClient()
+		if err != nil {
+			return err
+		}
+		teamID, err := readTeamFlag(cmd, c)
+		if err != nil {
+			return err
+		}
+
 		req := &types.InstantiateTemplateRequest{
 			Name:      name,
 			Branch:    branch,
 			ClusterID: clusterID,
-		}
-
-		c, err := newClient()
-		if err != nil {
-			return err
+			TeamID:    teamID,
 		}
 
 		def, err := c.InstantiateTemplate(id, req)
@@ -194,7 +200,10 @@ Examples:
 			return templateReleaseError(err, c, id, args[0])
 		}
 
-		return printDefinition(def)
+		if err := printDefinition(def); err != nil {
+			return err
+		}
+		return checkTeamApplied(teamID, def.TeamID)
 	},
 }
 
@@ -237,20 +246,25 @@ then run 'stackctl stack deploy <id>'.
 			return err
 		}
 
-		req := &types.QuickDeployRequest{
-			Name:       name,
-			Branch:     branch,
-			ClusterID:  clusterID,
-			TTLMinutes: expiry.ttl,
-			ExpiresAt:  expiry.stopAt,
-		}
-
 		c, err := newClient()
 		if err != nil {
 			return err
 		}
 		if err := checkExpiryLimit(c, expiry); err != nil {
 			return err
+		}
+		teamID, err := readTeamFlag(cmd, c)
+		if err != nil {
+			return err
+		}
+
+		req := &types.QuickDeployRequest{
+			Name:       name,
+			Branch:     branch,
+			ClusterID:  clusterID,
+			TTLMinutes: expiry.ttl,
+			ExpiresAt:  expiry.stopAt,
+			TeamID:     teamID,
 		}
 
 		instance, logID, err := c.QuickDeployTemplateLog(id, req)
@@ -261,7 +275,7 @@ then run 'stackctl stack deploy <id>'.
 		if err := printInstance(instance); err != nil {
 			return err
 		}
-		return errors.Join(quickDeployStartError(instance, logID), checkStopApplied("stop-at", expiry.stopAt, instance))
+		return errors.Join(quickDeployStartError(instance, logID), checkStopApplied("stop-at", expiry.stopAt, instance), checkTeamApplied(teamID, instance.TeamID))
 	},
 }
 
@@ -505,7 +519,8 @@ var templateCloneCmd = &cobra.Command{
 
 Examples:
   stackctl template clone 8c9d0e1f-2a3b-4c5d-9e6f-7a8b9c0d1e2f --name my-clone
-  stackctl template clone 8c9d0e1f-2a3b-4c5d-9e6f-7a8b9c0d1e2f --name my-clone -o json`,
+  stackctl template clone 8c9d0e1f-2a3b-4c5d-9e6f-7a8b9c0d1e2f --name my-clone -o json
+  stackctl template clone 8c9d0e1f-2a3b-4c5d-9e6f-7a8b9c0d1e2f --name my-clone --team platform`,
 	Args:         cobra.ExactArgs(1),
 	SilenceUsage: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -524,12 +539,20 @@ Examples:
 			return err
 		}
 
-		tmpl, err := c.CloneTemplate(id, &types.CloneTemplateRequest{Name: name})
+		teamID, err := readTeamFlag(cmd, c)
 		if err != nil {
 			return err
 		}
 
-		return printTemplate(tmpl)
+		tmpl, err := c.CloneTemplate(id, &types.CloneTemplateRequest{Name: name, TeamID: teamID})
+		if err != nil {
+			return err
+		}
+
+		if err := printTemplate(tmpl); err != nil {
+			return err
+		}
+		return checkTeamApplied(teamID, tmpl.TeamID)
 	},
 }
 
@@ -1336,6 +1359,7 @@ func init() {
 	templateInstantiateCmd.Flags().String("name", "", "Stack definition name (required)")
 	templateInstantiateCmd.Flags().String("branch", "", "Git branch")
 	templateInstantiateCmd.Flags().String("cluster", "", "Target cluster ID")
+	templateInstantiateCmd.Flags().String("team", "", teamFlagUsage+" (default: the team of the template)")
 	_ = templateInstantiateCmd.MarkFlagRequired("name")
 
 	// template quick-deploy flags
@@ -1344,6 +1368,7 @@ func init() {
 	templateQuickDeployCmd.Flags().String("cluster", "", "Target cluster ID")
 	templateQuickDeployCmd.Flags().Int("ttl", 0, "Time to live in minutes (0 means no expiry; default: the server default)")
 	templateQuickDeployCmd.Flags().String("stop-at", "", stopAtFlagUsage)
+	templateQuickDeployCmd.Flags().String("team", "", teamFlagUsage+" (default: the team of the template, else your only team)")
 	_ = templateQuickDeployCmd.MarkFlagRequired("name")
 
 	// template delete flags
@@ -1371,6 +1396,7 @@ func init() {
 
 	// template clone flags
 	templateCloneCmd.Flags().String("name", "", "Name for the cloned template (required)")
+	templateCloneCmd.Flags().String("team", "", teamFlagUsage+" (default: the team of the source template)")
 	_ = templateCloneCmd.MarkFlagRequired("name")
 
 	// Wire up subcommands

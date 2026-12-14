@@ -51,6 +51,7 @@ Commands that take `<name|id>` accept the stack name or the ID.
 # Find stacks
 stackctl stack list --mine -o json        # paged: {"data": [...], "total", "page", "pageSize"}
 stackctl stack list --mine -q             # IDs of all pages
+stackctl stack list --team <name|id|mine> -o json   # one team; items carry team_id, team_name; needs a server with teams
 stackctl stack get my-app -o json         # one stack: id, name, status, expires_at, error_message, ...
 stackctl dashboard -o json                # failing and expiring stacks, recent deployments
 
@@ -58,6 +59,8 @@ stackctl dashboard -o json                # failing and expiring stacks, recent 
 ID=$(stackctl stack create --definition my-def --name my-app --branch feature/x -q)
 stackctl stack deploy "$ID" --follow -o json  # log on stderr, the stack after the deploy on stdout
 stackctl template quick-deploy <template-id> --name my-app --ttl 480 -o json
+stackctl stack create --definition my-def --name my-app --team <name|id> -q   # --team "" = no team; exit 1 if the server ignores it
+# --team also works on stack clone, template quick-deploy, template instantiate and template clone (the last two need #879). Exit 1 after the output means the item exists: do not retry.
 
 # Inspect
 stackctl stack status my-app              # pods

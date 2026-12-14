@@ -10,11 +10,14 @@ All stack commands that take `<name|id>` accept a **name or ID**. Example: `stac
 # List instances
 stackctl stack list
 stackctl stack list --mine --status running
+stackctl stack list --team platform
+stackctl stack list --team mine
 stackctl stack list --cluster 5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e -o json
 
 # Create and deploy
 stackctl stack create --definition example-dev --name my-app --branch feature/xyz --ttl 480
 stackctl stack create --definition example-dev --name my-app --stop-at "2026-10-17 18:00"   # fixed stop time
+stackctl stack create --definition example-dev --name my-app --team platform
 stackctl stack deploy my-app
 
 # Rename, change the branch, the TTL or the stop time (only the given flags change)
@@ -77,6 +80,10 @@ stackctl stack rollback my-app --target-log <log-id>
 `stack rollback --target-log` does not change the stored overrides. When the stored overrides produce other values than the target deploy, the server sets `values_drift` and stackctl writes a warning to stderr: the next deploy applies the stored overrides again. `stack get` writes the same warning while the drift exists.
 
 `stack get -o json` and `-o yaml` include `values_drift` and `warning`. `stack rollback -o json|yaml` prints the rollback response, with `values_drift` and `warning`. `stack clone` writes the server warning to stderr when the quota override of the source is not copied, for example because it is above the cluster quota.
+
+`--team <name|id>` on `stack create`, `stack clone`, `template quick-deploy`, `template instantiate` and `template clone` sets the team of the new item (a name without case, or an ID). `template instantiate` and `template clone` need k8s-stack-manager with the team fields of #879; their default is the team of the template and neither falls back to your only team. Without `--team` the server default applies (the team of the definition, the source stack or the source template, when that team still exists; `stack create` and `template quick-deploy` fall back to your only team). `--team ""` means no team. For a name or an ID, the command first reads `GET /api/v1/teams`; a server without teams answers 404 and the command stops before it creates anything. As a second guard the command checks the `team_id` of the result: when it differs from the request, the command prints the result and exits 1 with "did not apply --team". The item exists by then (a server with teams but without #879 does this for `template instantiate` and `template clone`), so do not run the command again; change the team in the UI or delete the item. A new k8s-stack-manager is also needed (a release after v0.18.0).
+
+`stack list --team <name|id|mine>` shows only the stacks of one team (a name without case, an ID, or `mine` for your teams). The server needs teams (a release after k8s-stack-manager v0.18.0); an older server ignores the filter, so the command first reads `GET /api/v1/teams` and stops with an error when the route is missing. The `stack list` table has a `TEAM` column (the team name, else the ID); `-o json|yaml` carry `team_id` and `team_name`. A team named `mine` cannot be selected by name; use its ID.
 
 `stack list`, `stack get`, `definition list/get` and `template get` show the owner, cluster and definition names when the server sends them (`owner_username`, `cluster_name`, `definition_name`). Otherwise they show the IDs. The `stack get` table shows `Cluster` and `Definition` (before: `Cluster ID` and `Definition ID`) as "name (id)" or the ID.
 
