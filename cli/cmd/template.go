@@ -237,20 +237,25 @@ then run 'stackctl stack deploy <id>'.
 			return err
 		}
 
-		req := &types.QuickDeployRequest{
-			Name:       name,
-			Branch:     branch,
-			ClusterID:  clusterID,
-			TTLMinutes: expiry.ttl,
-			ExpiresAt:  expiry.stopAt,
-		}
-
 		c, err := newClient()
 		if err != nil {
 			return err
 		}
 		if err := checkExpiryLimit(c, expiry); err != nil {
 			return err
+		}
+		teamID, err := readTeamFlag(cmd, c)
+		if err != nil {
+			return err
+		}
+
+		req := &types.QuickDeployRequest{
+			Name:       name,
+			Branch:     branch,
+			ClusterID:  clusterID,
+			TTLMinutes: expiry.ttl,
+			ExpiresAt:  expiry.stopAt,
+			TeamID:     teamID,
 		}
 
 		instance, logID, err := c.QuickDeployTemplateLog(id, req)
@@ -261,7 +266,7 @@ then run 'stackctl stack deploy <id>'.
 		if err := printInstance(instance); err != nil {
 			return err
 		}
-		return errors.Join(quickDeployStartError(instance, logID), checkStopApplied("stop-at", expiry.stopAt, instance))
+		return errors.Join(quickDeployStartError(instance, logID), checkStopApplied("stop-at", expiry.stopAt, instance), checkTeamApplied(teamID, instance))
 	},
 }
 
@@ -1344,6 +1349,7 @@ func init() {
 	templateQuickDeployCmd.Flags().String("cluster", "", "Target cluster ID")
 	templateQuickDeployCmd.Flags().Int("ttl", 0, "Time to live in minutes (0 means no expiry; default: the server default)")
 	templateQuickDeployCmd.Flags().String("stop-at", "", stopAtFlagUsage)
+	templateQuickDeployCmd.Flags().String("team", "", teamFlagUsage+" (default: the team of the template, else your only team)")
 	_ = templateQuickDeployCmd.MarkFlagRequired("name")
 
 	// template delete flags

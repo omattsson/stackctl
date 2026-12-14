@@ -556,6 +556,7 @@ Examples:
   stackctl stack create --name my-stack --definition e9af3b10-4633-436b-a131-975a3b598e3e
   stackctl stack create --name my-stack --definition example-dev --branch feature/xyz --cluster 5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e --ttl 120
   stackctl stack create --name my-stack --definition example-dev --stop-at "2026-10-17 18:00"
+  stackctl stack create --name my-stack --definition example-dev --team platform
 
 ` + expiryFlagsHelp,
 	SilenceUsage: true,
@@ -581,6 +582,10 @@ Examples:
 		if err != nil {
 			return err
 		}
+		teamID, err := readTeamFlag(cmd, c)
+		if err != nil {
+			return err
+		}
 
 		req := &types.CreateStackRequest{
 			Name:              name,
@@ -589,6 +594,7 @@ Examples:
 			ClusterID:         clusterID,
 			TTLMinutes:        expiry.ttl,
 			ExpiresAt:         expiry.stopAt,
+			TeamID:            teamID,
 		}
 
 		created, err := c.CreateStack(req)
@@ -599,7 +605,7 @@ Examples:
 		if err := printInstance(created); err != nil {
 			return err
 		}
-		return checkStopApplied("stop-at", expiry.stopAt, created)
+		return errors.Join(checkStopApplied("stop-at", expiry.stopAt, created), checkTeamApplied(teamID, created))
 	},
 }
 
@@ -1108,9 +1114,14 @@ Examples:
 			return err
 		}
 
+		teamID, err := readTeamFlag(cmd, c)
+		if err != nil {
+			return err
+		}
+
 		var req *types.CloneStackRequest
-		if expiry.ttl != nil || expiry.stopAt != nil {
-			req = &types.CloneStackRequest{TTLMinutes: expiry.ttl, ExpiresAt: expiry.stopAt}
+		if expiry.ttl != nil || expiry.stopAt != nil || teamID != nil {
+			req = &types.CloneStackRequest{TTLMinutes: expiry.ttl, ExpiresAt: expiry.stopAt, TeamID: teamID}
 		}
 		instance, err := c.CloneStackWith(id, req)
 		if err != nil {
@@ -1125,7 +1136,7 @@ Examples:
 		} else if err := printInstance(instance); err != nil {
 			return err
 		}
-		return checkStopApplied("stop-at", expiry.stopAt, instance)
+		return errors.Join(checkStopApplied("stop-at", expiry.stopAt, instance), checkTeamApplied(teamID, instance))
 	},
 }
 
@@ -1842,10 +1853,12 @@ func init() {
 	stackCreateCmd.Flags().String("cluster", "", "Target cluster ID")
 	stackCreateCmd.Flags().Int("ttl", 0, "Time to live in minutes (0 means no expiry; default: the server default)")
 	stackCreateCmd.Flags().String("stop-at", "", stopAtFlagUsage)
+	stackCreateCmd.Flags().String("team", "", teamFlagUsage+" (default: the team of the definition, else your only team)")
 
 	// stack clone flags
 	stackCloneCmd.Flags().Int("ttl", 0, "Time to live of the clone in minutes (0 means no expiry; default: the TTL of the source)")
 	stackCloneCmd.Flags().String("stop-at", "", stopAtFlagUsage)
+	stackCloneCmd.Flags().String("team", "", teamFlagUsage+" (default: the team of the source)")
 
 	// stack update flags
 	stackUpdateCmd.Flags().String("name", "", "New name (a DNS label: lowercase a-z, 0-9 and '-', at most 50 characters)")

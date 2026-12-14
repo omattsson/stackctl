@@ -59,6 +59,7 @@ stackctl dashboard -o json                # failing and expiring stacks, recent 
 ID=$(stackctl stack create --definition my-def --name my-app --branch feature/x -q)
 stackctl stack deploy "$ID" --follow -o json  # log on stderr, the stack after the deploy on stdout
 stackctl template quick-deploy <template-id> --name my-app --ttl 480 -o json
+stackctl stack create --definition my-def --name my-app --team <name|id> -q   # --team "" = no team; exit 1 if the server ignores it
 
 # Inspect
 stackctl stack status my-app              # pods
