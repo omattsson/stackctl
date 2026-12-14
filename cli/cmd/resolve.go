@@ -88,6 +88,34 @@ func resolveDefinitionID(c *client.Client, nameOrID string) (string, error) {
 	}
 }
 
+// listTeams calls GET /api/v1/teams. A 404 means a server without teams.
+func listTeams(c *client.Client, member string) ([]types.Team, error) {
+	teams, err := c.ListTeams(member)
+	if isStatus(err, http.StatusNotFound) {
+		return nil, fmt.Errorf("the server does not support teams; upgrade k8s-stack-manager: %w", err)
+	}
+	return teams, err
+}
+
+// teamFilterMine is the team filter value for the teams of the caller.
+const teamFilterMine = "mine"
+
+// resolveTeamFilter returns the value of the team query parameter of a list
+// route: "mine", or the team ID. A server without teams ignores the filter
+// and returns every item, so an ID or "mine" first reads GET /api/v1/teams
+// and fails when the server has no such route.
+func resolveTeamFilter(c *client.Client, value string) (string, error) {
+	value = strings.TrimSpace(value)
+	if strings.EqualFold(value, teamFilterMine) {
+		value = teamFilterMine
+	}
+	if value == teamFilterMine || looksLikeID(value) {
+		_, err := listTeams(c, "me")
+		return value, err
+	}
+	return resolveTeamID(c, value)
+}
+
 // resolveTeamID returns the ID of the team with the name nameOrID (case
 // insensitive), or nameOrID itself when it looks like an ID.
 func resolveTeamID(c *client.Client, nameOrID string) (string, error) {
@@ -99,11 +127,8 @@ func resolveTeamID(c *client.Client, nameOrID string) (string, error) {
 		return nameOrID, nil
 	}
 
-	teams, err := c.ListTeams("")
+	teams, err := listTeams(c, "")
 	if err != nil {
-		if isStatus(err, http.StatusNotFound) {
-			return "", fmt.Errorf("the server does not support teams; upgrade k8s-stack-manager: %w", err)
-		}
 		return "", fmt.Errorf("resolving team name %q: %w", nameOrID, err)
 	}
 

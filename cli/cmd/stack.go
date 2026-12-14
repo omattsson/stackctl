@@ -362,6 +362,11 @@ var stackListCmd = &cobra.Command{
 
 The --definition flag accepts either a definition name or ID.
 
+The --team flag accepts a team name (without case), a team ID or "mine"
+(the teams you belong to). It needs a k8s-stack-manager release with
+teams; an older server would ignore the filter, so the command stops with
+an error when the server has no teams route.
+
 The server returns one page (default 25 items, --page-size up to 100).
 When it has more items, the command writes "Showing X of TOTAL" to stderr.
 -q without --page prints the IDs of all pages.
@@ -369,6 +374,8 @@ When it has more items, the command writes "Showing X of TOTAL" to stderr.
 Examples:
   stackctl stack list
   stackctl stack list --mine
+  stackctl stack list --team platform
+  stackctl stack list --team mine
   stackctl stack list --status running --cluster 5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e
   stackctl stack list --definition example-dev
   stackctl stack list -o json
@@ -401,6 +408,14 @@ Examples:
 				return err
 			}
 			params["definition_id"] = defID
+		}
+		if cmd.Flags().Changed("team") {
+			team, _ := cmd.Flags().GetString("team")
+			teamFilter, err := resolveTeamFilter(c, team)
+			if err != nil {
+				return err
+			}
+			params["team"] = teamFilter
 		}
 		if cmd.Flags().Changed("page") {
 			page, _ := cmd.Flags().GetInt("page")
@@ -447,7 +462,7 @@ Examples:
 
 // printStackTable prints stack instances as the table of "stack list".
 func printStackTable(items []types.StackInstance) error {
-	headers := []string{"ID", "NAME", "STATUS", "OWNER", "BRANCH", "CLUSTER", "DEPLOYED AT", "EXPIRES"}
+	headers := []string{"ID", "NAME", "STATUS", "OWNER", "TEAM", "BRANCH", "CLUSTER", "DEPLOYED AT", "EXPIRES"}
 	rows := make([][]string, len(items))
 	for i, s := range items {
 		cluster := s.ClusterName
@@ -459,6 +474,7 @@ func printStackTable(items []types.StackInstance) error {
 			s.Name,
 			printer.StatusColor(s.Status),
 			displayName(s.OwnerUsername, s.Owner),
+			displayName(s.TeamName, s.TeamID),
 			s.Branch,
 			cluster,
 			formatTime(s.DeployedAt),
@@ -1814,6 +1830,7 @@ func init() {
 	stackListCmd.Flags().String("status", "", "Filter by status")
 	stackListCmd.Flags().String("cluster", "", "Filter by cluster ID")
 	stackListCmd.Flags().String("definition", "", "Filter by definition name or ID")
+	stackListCmd.Flags().String("team", "", `Filter by team name or ID, or "mine" for the teams you belong to`)
 	stackListCmd.Flags().Int("page", 0, "Page number")
 	stackListCmd.Flags().Int(flagPageSize, 0, "Page size")
 	stackListCmd.MarkFlagsMutuallyExclusive("mine", "owner")

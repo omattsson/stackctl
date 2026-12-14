@@ -51,6 +51,7 @@ Commands that take `<name|id>` accept the stack name or the ID.
 # Find stacks
 stackctl stack list --mine -o json        # paged: {"data": [...], "total", "page", "pageSize"}
 stackctl stack list --mine -q             # IDs of all pages
+stackctl stack list --team <name|id|mine> -o json   # one team; items carry team_id, team_name; needs a server with teams
 stackctl stack get my-app -o json         # one stack: id, name, status, expires_at, error_message, ...
 stackctl dashboard -o json                # failing and expiring stacks, recent deployments
 
