@@ -109,7 +109,7 @@ func resolveTeamFilter(c *client.Client, value string) (string, error) {
 	if strings.EqualFold(value, teamFilterMine) {
 		value = teamFilterMine
 	}
-	if value == teamFilterMine || looksLikeID(value) {
+	if value == teamFilterMine || uuidRegex.MatchString(value) {
 		_, err := listTeams(c, "me")
 		return value, err
 	}
@@ -117,13 +117,14 @@ func resolveTeamFilter(c *client.Client, value string) (string, error) {
 }
 
 // resolveTeamID returns the ID of the team with the name nameOrID (case
-// insensitive), or nameOrID itself when it looks like an ID.
+// insensitive), or nameOrID itself when it is a UUID. A team name can be
+// a number, so the integer shortcut of looksLikeID does not apply.
 func resolveTeamID(c *client.Client, nameOrID string) (string, error) {
 	nameOrID = strings.TrimSpace(nameOrID)
 	if nameOrID == "" {
 		return "", fmt.Errorf("team name or ID must not be empty")
 	}
-	if looksLikeID(nameOrID) {
+	if uuidRegex.MatchString(nameOrID) {
 		return nameOrID, nil
 	}
 

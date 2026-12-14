@@ -25,7 +25,7 @@ func readTeamFlag(cmd *cobra.Command, c *client.Client) (*string, error) {
 		return &value, nil
 	}
 	value = strings.TrimSpace(value)
-	if looksLikeID(value) {
+	if uuidRegex.MatchString(value) {
 		if _, err := listTeams(c, "me"); err != nil {
 			return nil, err
 		}

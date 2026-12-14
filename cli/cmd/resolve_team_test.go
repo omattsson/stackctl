@@ -95,3 +95,13 @@ func TestResolveTeamID_SanitizesNames(t *testing.T) {
 	require.Error(t, err)
 	assert.NotContains(t, err.Error(), "\x1b")
 }
+
+func TestResolveTeamID_NumericNameIsAName(t *testing.T) {
+	t.Parallel()
+	const id = "550e8400-e29b-41d4-a716-446655440000"
+	srv := teamServer(t, []types.Team{{ID: id, Name: "123"}})
+	defer srv.Close()
+	got, err := resolveTeamID(client.New(srv.URL), "123")
+	require.NoError(t, err)
+	assert.Equal(t, id, got)
+}

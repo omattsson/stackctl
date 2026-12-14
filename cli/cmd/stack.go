@@ -474,7 +474,7 @@ func printStackTable(items []types.StackInstance) error {
 			s.Name,
 			printer.StatusColor(s.Status),
 			displayName(s.OwnerUsername, s.Owner),
-			displayName(s.TeamName, s.TeamID),
+			client.SanitizeServerText(displayName(s.TeamName, s.TeamID)),
 			s.Branch,
 			cluster,
 			formatTime(s.DeployedAt),

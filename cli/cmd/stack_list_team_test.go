@@ -139,3 +139,21 @@ func TestStackListCmd_TeamColumnAndJSON(t *testing.T) {
 	assert.Contains(t, buf.String(), `"team_id": "t-1"`)
 	assert.Contains(t, buf.String(), `"team_name": "Alpha"`)
 }
+
+func TestStackListCmd_NumericTeamNameResolvesToID(t *testing.T) {
+	const id = "550e8400-e29b-41d4-a716-446655440000"
+	srv := newTeamListServer(t, []types.Team{{ID: id, Name: "123"}}, nil)
+	setTeamFlag(t, "123")
+	setupStackTestCmd(t, srv.URL)
+	require.NoError(t, stackListCmd.RunE(stackListCmd, nil))
+	assert.Equal(t, id, srv.teamFilter.Load())
+}
+
+func TestStackListCmd_TeamColumnSanitizesName(t *testing.T) {
+	stack := sampleStack()
+	stack.TeamID, stack.TeamName = "t-1", "Al\x1b[31mpha"
+	srv := newTeamListServer(t, []types.Team{}, []types.StackInstance{stack})
+	buf := setupStackTestCmd(t, srv.URL)
+	require.NoError(t, stackListCmd.RunE(stackListCmd, nil))
+	assert.NotContains(t, buf.String(), "\x1b")
+}
