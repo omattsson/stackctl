@@ -44,6 +44,10 @@ type StackInstance struct {
 	ErrorMessage      string     `json:"error_message,omitempty" yaml:"error_message,omitempty"`
 	ValuesDrift       bool       `json:"values_drift,omitempty" yaml:"values_drift,omitempty"`
 	Warning           string     `json:"warning,omitempty" yaml:"warning,omitempty"`
+	// TeamID and TeamName are set by k8s-stack-manager releases that have
+	// teams (empty on older servers and when the item has no team).
+	TeamID   string `json:"team_id,omitempty" yaml:"team_id,omitempty"`
+	TeamName string `json:"team_name,omitempty" yaml:"team_name,omitempty"`
 	// Following and FollowerCount come only from GET
 	// /api/v1/stack-instances/:id (nil on other responses and older servers).
 	Following     *bool  `json:"following,omitempty" yaml:"following,omitempty"`
@@ -247,6 +251,10 @@ type StackDefinition struct {
 	// (empty when the definition has no source template).
 	SourceTemplateID      string `json:"source_template_id,omitempty" yaml:"source_template_id,omitempty"`
 	SourceTemplateVersion string `json:"source_template_version,omitempty" yaml:"source_template_version,omitempty"`
+	// TeamID and TeamName are set by k8s-stack-manager releases that have
+	// teams (empty on older servers and when the item has no team).
+	TeamID   string `json:"team_id,omitempty" yaml:"team_id,omitempty"`
+	TeamName string `json:"team_name,omitempty" yaml:"team_name,omitempty"`
 }
 
 // UpgradeCheck is the response of GET
@@ -295,6 +303,8 @@ type StackTemplate struct {
 	Published             bool          `json:"is_published" yaml:"is_published"`
 	Owner                 string        `json:"owner_id" yaml:"owner_id"`
 	OwnerUsername         string        `json:"owner_username,omitempty" yaml:"owner_username,omitempty"`
+	TeamID                string        `json:"team_id,omitempty" yaml:"team_id,omitempty"`
+	TeamName              string        `json:"team_name,omitempty" yaml:"team_name,omitempty"`
 	Charts                []ChartConfig `json:"charts,omitempty" yaml:"charts,omitempty"`
 	DefinitionCount       int           `json:"definition_count,omitempty" yaml:"definition_count,omitempty"`
 	PublishedVersion      *string       `json:"published_version,omitempty" yaml:"published_version,omitempty"`
@@ -795,6 +805,8 @@ type CreateStackRequest struct {
 	// The server then sets ttl_minutes to 0. Do not send it with
 	// TTLMinutes. An older server ignores it.
 	ExpiresAt *time.Time `json:"expires_at,omitempty" yaml:"expires_at,omitempty"`
+	// TeamID nil keeps the server default; "" means no team.
+	TeamID *string `json:"team_id,omitempty" yaml:"team_id,omitempty"`
 }
 
 // UpdateStackRequest is the request body for PUT /api/v1/stack-instances/:id.
@@ -814,6 +826,8 @@ type UpdateStackRequest struct {
 type CloneStackRequest struct {
 	TTLMinutes *int       `json:"ttl_minutes,omitempty" yaml:"ttl_minutes,omitempty"`
 	ExpiresAt  *time.Time `json:"expires_at,omitempty" yaml:"expires_at,omitempty"`
+	// TeamID nil keeps the server default; "" means no team.
+	TeamID *string `json:"team_id,omitempty" yaml:"team_id,omitempty"`
 }
 
 // ConflictResponse is the 409 body of a name or namespace conflict
@@ -996,6 +1010,8 @@ type InstantiateTemplateRequest struct {
 	Name      string `json:"name" yaml:"name"`
 	Branch    string `json:"branch,omitempty" yaml:"branch,omitempty"`
 	ClusterID string `json:"cluster_id,omitempty" yaml:"cluster_id,omitempty"`
+	// TeamID nil keeps the server default; "" means no team.
+	TeamID *string `json:"team_id,omitempty" yaml:"team_id,omitempty"`
 }
 
 // QuickDeployRequest is the request body for POST /api/v1/templates/:id/quick-deploy.
@@ -1007,6 +1023,8 @@ type QuickDeployRequest struct {
 	ClusterID  string     `json:"cluster_id,omitempty" yaml:"cluster_id,omitempty"`
 	TTLMinutes *int       `json:"ttl_minutes,omitempty" yaml:"ttl_minutes,omitempty"`
 	ExpiresAt  *time.Time `json:"expires_at,omitempty" yaml:"expires_at,omitempty"`
+	// TeamID nil keeps the server default; "" means no team.
+	TeamID *string `json:"team_id,omitempty" yaml:"team_id,omitempty"`
 }
 
 // CreateDefinitionRequest is the request body for POST /api/v1/stack-definitions.
@@ -1708,6 +1726,8 @@ type PatchTemplateRequest struct {
 // CloneTemplateRequest is the request body for POST /api/v1/templates/:id/clone.
 type CloneTemplateRequest struct {
 	Name string `json:"name" yaml:"name"`
+	// TeamID nil keeps the server default; "" means no team.
+	TeamID *string `json:"team_id,omitempty" yaml:"team_id,omitempty"`
 }
 
 // TemplateVersion represents a version snapshot entry in the template history.
@@ -1901,4 +1921,12 @@ type ChartDiffEntry struct {
 	RightChartVersion string `json:"right_chart_version,omitempty" yaml:"right_chart_version,omitempty"`
 	LeftChartPath     string `json:"left_chart_path,omitempty" yaml:"left_chart_path,omitempty"`
 	RightChartPath    string `json:"right_chart_path,omitempty" yaml:"right_chart_path,omitempty"`
+}
+
+// Team is an entry of GET /api/v1/teams. OIDCGroup is sent to admins only.
+type Team struct {
+	ID          string `json:"id" yaml:"id"`
+	Name        string `json:"name" yaml:"name"`
+	Description string `json:"description,omitempty" yaml:"description,omitempty"`
+	OIDCGroup   string `json:"oidc_group,omitempty" yaml:"oidc_group,omitempty"`
 }

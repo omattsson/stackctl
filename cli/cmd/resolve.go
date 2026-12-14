@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"fmt"
+	"net/http"
 	"regexp"
 	"sort"
 	"strconv"
@@ -82,6 +83,50 @@ func resolveDefinitionID(c *client.Client, nameOrID string) (string, error) {
 		msg := fmt.Sprintf("multiple definitions match name %q%s — use the ID instead:\n", nameOrID, matchCount(resp.Total, len(resp.Data)))
 		for _, d := range resp.Data {
 			msg += fmt.Sprintf("  %s  (owner: %s)\n", d.ID, displayName(d.OwnerUsername, d.Owner))
+		}
+		return "", fmt.Errorf("%s", msg)
+	}
+}
+
+// resolveTeamID returns the ID of the team with the name nameOrID (case
+// insensitive), or nameOrID itself when it looks like an ID.
+func resolveTeamID(c *client.Client, nameOrID string) (string, error) {
+	nameOrID = strings.TrimSpace(nameOrID)
+	if nameOrID == "" {
+		return "", fmt.Errorf("team name or ID must not be empty")
+	}
+	if looksLikeID(nameOrID) {
+		return nameOrID, nil
+	}
+
+	teams, err := c.ListTeams("")
+	if err != nil {
+		if isStatus(err, http.StatusNotFound) {
+			return "", fmt.Errorf("the server does not support teams; upgrade k8s-stack-manager: %w", err)
+		}
+		return "", fmt.Errorf("resolving team name %q: %w", nameOrID, err)
+	}
+
+	var matches []types.Team
+	names := make([]string, 0, len(teams))
+	for _, t := range teams {
+		names = append(names, client.SanitizeServerText(t.Name))
+		if strings.EqualFold(t.Name, nameOrID) {
+			matches = append(matches, t)
+		}
+	}
+	switch len(matches) {
+	case 0:
+		if len(names) == 0 {
+			return "", fmt.Errorf("no team found with name %q: the server has no teams", nameOrID)
+		}
+		return "", fmt.Errorf("no team found with name %q (teams: %s)", nameOrID, strings.Join(names, ", "))
+	case 1:
+		return matches[0].ID, nil
+	default:
+		msg := fmt.Sprintf("multiple teams match name %q — use the ID instead:\n", nameOrID)
+		for _, t := range matches {
+			msg += fmt.Sprintf("  %s  (%s)\n", t.ID, client.SanitizeServerText(t.Name))
 		}
 		return "", fmt.Errorf("%s", msg)
 	}

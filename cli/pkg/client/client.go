@@ -1358,6 +1358,20 @@ func (c *Client) UpdateDefinitionChart(defID, chartID string, req *types.UpdateC
 	return &chart, nil
 }
 
+// ListTeams returns all teams (GET /api/v1/teams). member "me" returns only
+// the teams of the caller. Servers without teams answer 404.
+func (c *Client) ListTeams(member string) ([]types.Team, error) {
+	params := map[string]string{}
+	if member != "" {
+		params["member"] = member
+	}
+	var teams []types.Team
+	if err := c.GetWithQuery("/api/v1/teams", params, &teams); err != nil {
+		return nil, err
+	}
+	return teams, nil
+}
+
 // ListDefinitions returns a paginated list of stack definitions, filtered by query params.
 func (c *Client) ListDefinitions(params map[string]string) (*types.ListResponse[types.StackDefinition], error) {
 	var resp types.ListResponse[types.StackDefinition]
