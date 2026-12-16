@@ -1019,7 +1019,7 @@ func templateFields(tmpl *types.StackTemplate) []output.KeyValue {
 		output.KeyValue{Key: "Published", Value: published},
 		output.KeyValue{Key: "Owner", Value: displayNameWithID(tmpl.OwnerUsername, tmpl.Owner)},
 	)
-	return fields
+	return appendTeamRow(fields, tmpl.TeamName, tmpl.TeamID)
 }
 
 // chartLabel is the compact one-line form of a chart: name (repo@version).
