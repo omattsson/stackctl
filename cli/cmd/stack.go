@@ -2276,11 +2276,14 @@ func printInstanceWithURLs(instance *types.StackInstance, urls []string) error {
 			{Key: "Name", Value: instance.Name},
 			{Key: "Status", Value: printer.StatusColor(instance.Status)},
 			{Key: "Owner", Value: displayNameWithID(instance.OwnerUsername, instance.Owner)},
+		}
+		fields = appendTeamRow(fields, instance.TeamName, instance.TeamID)
+		fields = append(fields, []output.KeyValue{
 			{Key: "Branch", Value: instance.Branch},
 			{Key: "Namespace", Value: instance.Namespace},
 			{Key: "Cluster", Value: displayNameWithID(instance.ClusterName, clusterID)},
 			{Key: "Definition", Value: displayNameWithID(instance.DefinitionName, instance.StackDefinitionID)},
-		}
+		}...)
 		if instance.Following != nil {
 			fields = append(fields, output.KeyValue{Key: "Following", Value: yesNo(*instance.Following)})
 		}
@@ -2311,6 +2314,15 @@ func displayName(name, id string) string {
 		return name
 	}
 	return id
+}
+
+// appendTeamRow adds the Team row of a get command. It adds nothing without a team (#120).
+func appendTeamRow(fields []output.KeyValue, name, id string) []output.KeyValue {
+	name, id = client.SanitizeServerText(name), client.SanitizeServerText(id)
+	if strings.TrimSpace(name) == "" && id == "" {
+		return fields
+	}
+	return append(fields, output.KeyValue{Key: "Team", Value: displayNameWithID(name, id)})
 }
 
 // displayNameWithID returns "name (id)" when both are set, the one that is

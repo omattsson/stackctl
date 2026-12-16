@@ -580,8 +580,9 @@ func printDefinition(def *types.StackDefinition) error {
 			{Key: "Name", Value: def.Name},
 			{Key: "Description", Value: def.Description},
 			{Key: "Owner", Value: displayNameWithID(def.OwnerUsername, def.Owner)},
-			{Key: "Default Branch", Value: def.DefaultBranch},
 		}
+		fields = appendTeamRow(fields, def.TeamName, def.TeamID)
+		fields = append(fields, output.KeyValue{Key: "Default Branch", Value: def.DefaultBranch})
 		if err := printer.PrintSingle(def, fields); err != nil {
 			return err
 		}
