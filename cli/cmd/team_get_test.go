@@ -1,7 +1,10 @@
 package cmd
 
 import (
+	"strings"
+
 	"encoding/json"
+	"github.com/omattsson/stackctl/cli/pkg/output"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -78,4 +81,29 @@ func TestStackGetCmd_TeamRowIsSanitized(t *testing.T) {
 
 	require.NoError(t, stackGetCmd.RunE(stackGetCmd, []string{"42"}))
 	assert.NotContains(t, buf.String(), "\x1b")
+}
+
+func TestAppendTeamRow(t *testing.T) {
+	long := strings.Repeat("n", 300)
+	tests := []struct {
+		name, teamName, id string
+		want               []output.KeyValue
+	}{
+		{"no team", "", "", nil},
+		{"blank name and no ID", "  ", "", nil},
+		{"ID only", "", "team-1", []output.KeyValue{{Key: "Team", Value: "team-1"}}},
+		{"name only", "Platform", "", []output.KeyValue{{Key: "Team", Value: "Platform"}}},
+		{"long name keeps the ID", long, "team-1", nil}, // checked below
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := appendTeamRow(nil, tt.teamName, tt.id)
+			if tt.name == "long name keeps the ID" {
+				require.Len(t, got, 1)
+				assert.Contains(t, got[0].Value, "(team-1)")
+				return
+			}
+			assert.Equal(t, tt.want, got)
+		})
+	}
 }

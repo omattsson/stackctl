@@ -2318,10 +2318,11 @@ func displayName(name, id string) string {
 
 // appendTeamRow adds the Team row of a get command. It adds nothing without a team (#120).
 func appendTeamRow(fields []output.KeyValue, name, id string) []output.KeyValue {
-	if name == "" && id == "" {
+	name, id = client.SanitizeServerText(name), client.SanitizeServerText(id)
+	if strings.TrimSpace(name) == "" && id == "" {
 		return fields
 	}
-	return append(fields, output.KeyValue{Key: "Team", Value: client.SanitizeServerText(displayNameWithID(name, id))})
+	return append(fields, output.KeyValue{Key: "Team", Value: displayNameWithID(name, id)})
 }
 
 // displayNameWithID returns "name (id)" when both are set, the one that is
