@@ -18,7 +18,7 @@ Some stackctl features need a newer k8s-stack-manager server. The table shows th
 ## With an older server
 
 - `audit log list|export --username` and `--api-key-id`: an older server ignores them and returns the entries unfiltered. Entries written before v0.18.0 have none of the new fields (`AUTH` shows `-`).
-- `--team`: an older server answers 404 for `GET /api/v1/teams`. stackctl stops before it creates anything, and says that the server does not support teams. `stack list --team` does the same.
+- `--team <name|id>`: an older server answers 404 for `GET /api/v1/teams`. stackctl stops before it creates anything, and says that the server does not support teams. `stack list --team` does the same. `--team ""` (no team) does not read the teams: the item is created, and it has no team, as requested.
 - `--stop-at` and `--until`: an older server ignores them. stackctl shows the result and exits with code 1. The local TTL check uses 30 days as the limit.
 - `applies_to`: an older server lists every action for every stack.
 - `stack port-forward` and `stack exec`: an older server answers 404 without an error code. stackctl says "upgrade the server to k8s-stack-manager v0.15.0 or later".
