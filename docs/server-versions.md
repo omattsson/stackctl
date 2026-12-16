@@ -13,10 +13,12 @@ Some stackctl features need a newer k8s-stack-manager server. The table shows th
 | `stack port-forward` (omattsson/k8s-stack-manager#722) and `stack exec` (omattsson/k8s-stack-manager#723) | v0.15.0 or later |
 | The `EXEC` column of `stack pods`, the containers in `stack exec` refusals, the API-key pre-check of `stack exec` and `stack port-forward` (omattsson/k8s-stack-manager#728) | v0.15.0 or later |
 | `audit log` fields `entity_name`, `client_ip`, `request_id`, `trace_id`, `auth_method`, `api_key_id`; the filters `--username` and `--api-key-id`; the sign-in actions (omattsson/k8s-stack-manager#790) | v0.18.0 or later |
+| Teams: `--team` on `stack create`, `stack clone`, `stack list`, `template quick-deploy`, `template instantiate` and `template clone`; the `TEAM` column and the `Team` row of the table output | v0.19.0 or later |
 
 ## With an older server
 
 - `audit log list|export --username` and `--api-key-id`: an older server ignores them and returns the entries unfiltered. Entries written before v0.18.0 have none of the new fields (`AUTH` shows `-`).
+- `--team`: an older server answers 404 for `GET /api/v1/teams`. stackctl stops before it creates anything, and says that the server does not support teams. `stack list --team` does the same.
 - `--stop-at` and `--until`: an older server ignores them. stackctl shows the result and exits with code 1. The local TTL check uses 30 days as the limit.
 - `applies_to`: an older server lists every action for every stack.
 - `stack port-forward` and `stack exec`: an older server answers 404 without an error code. stackctl says "upgrade the server to k8s-stack-manager v0.15.0 or later".
